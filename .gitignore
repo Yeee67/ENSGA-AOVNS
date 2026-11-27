@@ -1,0 +1,30 @@
+# Build output
+target/
+build/
+out/
+*.class
+*.jar
+!lib/pack/*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Experiment output
+results/
+ql_decision_log.csv
+*.pkl
+
+# OS
+.DS_Store
+Thumbs.db

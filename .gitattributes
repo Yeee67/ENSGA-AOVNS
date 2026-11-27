@@ -1,0 +1,10 @@
+# Normalize line endings on commit; keep shell scripts LF so they stay usable on Linux/macOS.
+* text=auto
+*.java text
+*.md text
+*.xml text
+*.txt text
+*.py text
+*.sh text eol=lf
+*.ps1 text eol=crlf
+*.jar binary
