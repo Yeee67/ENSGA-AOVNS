@@ -67,7 +67,7 @@ public class PartTimetable
 	}
 	public double getWorkerFatigue()
 	{
-		return this.dTimetable.getWorkerTimetable().getEndFatigue();
+		return this.dTimetable.getWorkerTimetable().getMaxFatigue();
 	}
 	public double getWorkerMaxFatigue()
 	{
@@ -165,7 +165,7 @@ public class PartTimetable
 		long ctime = getPartReadyTime(i_part) + calcDeliverTime(i_part, operation.i_device);
 
 		FMSWorker worker =dTimetable.getWorkerTimetable().manager.getWorker(this.dTimetable.getRealWorker(i_avalWorker,operation.i_device));
-		long endtime = this.dTimetable.use(i_avalWorker, operation.i_device, ctime, (long) (operation.time/worker.effect));
+		long endtime = this.dTimetable.use(i_avalWorker, operation.i_device, ctime, FatigueFeasibility.processTime(operation, worker));
 
 		processStep[i_part]++;
 		lastDevice[i_part] = operation.i_device;
@@ -186,7 +186,7 @@ public class PartTimetable
 		long ctime = timetable[i_part] + calcDeliverTime(i_part, operation.i_device);
 		FMSWorker worker =dTimetable.getWorkerTimetable().manager.getWorker(this.dTimetable.getRealWorker(i_avalWorker,operation.i_device));
 
-		return this.dTimetable.calcTime(i_avalWorker, operation.i_device, ctime, (long) (operation.time/worker.effect));
+		return this.dTimetable.calcTime(i_avalWorker, operation.i_device, ctime, FatigueFeasibility.processTime(operation, worker));
 	}
 	public long calcOrder(final int i_part, final int i_operation)
 	{

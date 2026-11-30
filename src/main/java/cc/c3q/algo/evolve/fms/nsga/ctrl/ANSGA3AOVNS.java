@@ -18,6 +18,8 @@ import cc.c3q.algo.evolve.fms.nsga.svc.NsgaObjective;
 import cc.c3q.algo.evolve.fms.nsga.svc.NsgaTournamentSelector2;
 import cc.c3q.algo.evolve.fms.nsga.tool.Util;
 import cc.c3q.algo.evolve.fms.svc.FMSGeneTool;
+import cc.c3q.algo.evolve.fms.svc.FatigueFeasibility;
+import cc.c3q.algo.evolve.fms.svc.WorkerTimetable;
 
 public class ANSGA3AOVNS
 {
@@ -40,10 +42,13 @@ public class ANSGA3AOVNS
     public void calculate(int populationSize, int evolveTimes, FMSCalcResult2 ret)
     {
         ret.populationSize = populationSize;
+        WorkerTimetable.fallbackAssignments = 0;
         try {
             Configuration conf = initConf(populationSize);
 
             short[] genes = geneTool.getDefaultGenes(conf).mappingAllele();	// 组装样本基因   //获取初始样本基因
+            // 初始化阶段优先选“满足疲劳上限”的工人（论文 Eq.(41) 的前提），避免样本解从零疲劳即超限。
+            FatigueFeasibility.preferAdmissible(genes, geneTool);
             NFixedShortGenePool pool = new NFixedShortGenePool(genes.length, conf); //创建一个基因池
             NFixedShortGene gene = new NFixedShortGene(pool);
             gene.setAllele(genes);
@@ -131,6 +136,8 @@ public class ANSGA3AOVNS
             ret.timeConsume = System.currentTimeMillis() - starttime;
             System.out.println(String.format("the total evolve time: %d", ret.timeConsume));
             System.out.println(String.format("the evolve times: %d", evolveTimes));
+            System.out.println(String.format(
+                    "fatigue-limit fallbacks (Eq.(41) has no finite rest): %d decodes", WorkerTimetable.fallbackAssignments));
 
             crossoverExchange.poolReset();
             mutationPointExchange.poolReset();
@@ -185,6 +192,12 @@ public class ANSGA3AOVNS
                 mutationPointExchange.operate(ret[i]);
                 mutationSinglePoint.operate(ret[i]);
             }
+        }
+        // 初始化阶段再做一次“优先可行”处理：仅当该工序存在可行工人时替换 WAV 基因。
+        for(int i=0; i<size; i++)
+        {
+            short[] allele = ((FixedShortGeneImpl) ret[i].getGene(0)).mappingAllele();
+            FatigueFeasibility.preferAdmissible(allele, geneTool);
         }
         return ret;
     }

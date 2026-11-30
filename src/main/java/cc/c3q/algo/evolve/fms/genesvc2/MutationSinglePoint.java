@@ -2,6 +2,7 @@ package cc.c3q.algo.evolve.fms.genesvc2;
 
 import java.util.List;
 
+import cc.c3q.algo.evolve.fms.bean.FMSOperation;
 import cc.c3q.algo.evolve.fms.bean.FMSResource;
 import org.jgap.Configuration;
 import org.jgap.FitnessFunction;
@@ -11,6 +12,7 @@ import org.jgap.RandomGenerator;
 
 import cc.c3q.algo.evolve.fms.genesvc.FixedShortGeneImpl;
 import cc.c3q.algo.evolve.fms.svc.FMSGeneTool;
+import cc.c3q.algo.evolve.fms.svc.FatigueFeasibility;
 
 public class MutationSinglePoint extends MutationConcurrentOperator
 {
@@ -66,8 +68,8 @@ public class MutationSinglePoint extends MutationConcurrentOperator
 		g[ge.mG(p)] = (short) rg.nextInt(size);
 
 
-		FMSResource dev = geneTool.deviceManager.getDevice(geneTool.getPartInfo(part_id).processes.get(step).operations.get(g[ge.mG(p)]).i_device);
-		int avaWSize = dev.workers.size();
-		g[ge.wG(p)] = (short) rg.nextInt(avaWSize);
+		FMSOperation operation = geneTool.getPartInfo(part_id).processes.get(step).operations.get(g[ge.mG(p)]);
+		FMSResource dev = geneTool.deviceManager.getDevice(operation.i_device);
+		g[ge.wG(p)] = (short) FatigueFeasibility.pickAdmissibleWorkerIndex(rg, dev, operation);
 	}
 }

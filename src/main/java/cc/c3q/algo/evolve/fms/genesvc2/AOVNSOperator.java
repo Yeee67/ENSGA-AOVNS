@@ -20,6 +20,7 @@ import cc.c3q.algo.evolve.fms.bean.*;
 import cc.c3q.algo.evolve.fms.nsga.ctrl.ANSGA3AOVNS;
 
 import cc.c3q.algo.evolve.fms.nsga.svc.NsgaObjective;
+import cc.c3q.algo.evolve.fms.svc.FatigueFeasibility;
 import cc.c3q.algo.evolve.fms.svc.PartTimetable;
 import org.jgap.*;
 
@@ -777,8 +778,8 @@ public void VNS(IChromosome chromosome, List<Integer> criticalPath, ThreadCache 
 
 
     public void vns_Replace(IChromosome chromosome,  FMSGeneTool gt,ThreadCache cc){
-        //在OS中随机选择一个基因，然后从操作的备选机器集中选择一台基本处理时间最短的新机器，最后从备选工人集中为新机器选择一名当前疲劳最低的工人
-        //以工人总负载最小化为导向
+        // 能耗导向（论文 §4.2.5(3)）：随机选一道工序，在可行机器中选“加工功率 workpower 最小”的机器，
+        // 再在该机器的可用工人中随机选一名可行工人（WAV 基因取“可用工人列表下标”）。
         short []g = getGene(chromosome);
         short [] gBefore = Arrays.copyOf(g,g.length);
         RandomGenerator rg = this.m_configuration.getRandomGenerator();
@@ -789,21 +790,20 @@ public void VNS(IChromosome chromosome, List<Integer> criticalPath, ThreadCache 
         step += gt.partManager.getPartStartProcess(part_id);
 
         List<FMSOperation> avaMachine = gt.getPartInfo(part_id).processes.get(step).operations;
-        long minProcessT=10000; int tag=0;
-        for(int i=0;i<avaMachine.size();i++){
-            if(avaMachine.get(i).time < minProcessT){
+        int tag = 0;
+        double minPower = Double.MAX_VALUE;
+        for(int i=0; i<avaMachine.size(); i++){
+            double power = gt.deviceManager.getDevice(avaMachine.get(i).i_device).workpower;
+            if(power < minPower){
                 tag = i;
-                minProcessT = avaMachine.get(i).time;
+                minPower = power;
             }
         }
-        g[gt.mG(p)] = (short)tag;
-        FMSResource dev = geneTool.deviceManager.getDevice(avaMachine.get(g[gt.mG(p)]).i_device);
-        double minFa = 100000; int min_worker = 0;
-        for(FMSWorker worker:dev.workers){
-            int i_worker = cc.ptb.dTimetable.getWorkerTimetable().manager.getWorkerIndex(worker);
-            if (minFa < worker.fgrate) {minFa = worker.fgrate; min_worker = i_worker;}
-        }
-        g[gt.wG(p)] = (short)min_worker ;
+        g[gt.mG(p)] = (short) tag;
+
+        FMSOperation chosenOperation = avaMachine.get(tag);
+        FMSResource dev = gt.deviceManager.getDevice(chosenOperation.i_device);
+        g[gt.wG(p)] = (short) FatigueFeasibility.pickAdmissibleWorkerIndex(rg, dev, chosenOperation);
 
         double [] obj = objective.getTotalObjective(g,0,cc.ptb);
 
@@ -818,7 +818,8 @@ public void VNS(IChromosome chromosome, List<Integer> criticalPath, ThreadCache 
     }
 
     public void vns_Change(IChromosome chromosome, FMSGeneTool gt,ThreadCache cc){
-        //在 WAC 中随机选择一台有多个备选工人的机器，然后为这台机器选择工人负载最小的工人。
+        // 疲劳导向（论文 §4.2.5(2)）：随机选一道工序，机器不变，
+        // 从该机器的可用工人中选“当前累计疲劳最低”的可行工人（WAV 基因取列表下标）。
         short []g = getGene(chromosome);
         short [] gBefore = Arrays.copyOf(g,g.length);
         RandomGenerator rg = this.m_configuration.getRandomGenerator();
@@ -827,15 +828,12 @@ public void VNS(IChromosome chromosome, List<Integer> criticalPath, ThreadCache 
         short part_id = g[gt.oG(p)];
         for(int i=0; i<p; i++) if(part_id == g[gt.oG(i)]) step++;
         step += geneTool.partManager.getPartStartProcess(part_id);
-        FMSResource dev = geneTool.deviceManager.getDevice(geneTool.getPartInfo(part_id)
-                .processes.get(step).operations.get(g[gt.mG(p)]).i_device);
+        FMSOperation operation = geneTool.getPartInfo(part_id)
+                .processes.get(step).operations.get(g[gt.mG(p)]);
+        FMSResource dev = geneTool.deviceManager.getDevice(operation.i_device);
 
-        double minFa = 100000; int min_worker = 0;
-        for(FMSWorker worker:dev.workers){
-            int i_worker = cc.ptb.dTimetable.getWorkerTimetable().manager.getWorkerIndex(worker);
-            if (minFa < worker.fgrate) {minFa = worker.fgrate; min_worker = i_worker;}
-        }
-        g[gt.wG(p)] = (short)min_worker ;
+        g[gt.wG(p)] = (short) FatigueFeasibility.lowestFatigueWorkerIndex(
+                dev, operation, cc.ptb.dTimetable.getWorkerTimetable());
 
         double [] obj = objective.getTotalObjective(g,0,cc.ptb);
         if( obj[2] <= startObj[2]){

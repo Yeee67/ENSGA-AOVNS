@@ -3,6 +3,7 @@ package cc.c3q.algo.evolve.fms.genesvc2;
 import java.util.Arrays;
 import java.util.List;
 
+import cc.c3q.algo.evolve.fms.bean.FMSOperation;
 import cc.c3q.algo.evolve.fms.bean.FMSResource;
 import org.jgap.Configuration;
 import org.jgap.FitnessFunction;
@@ -13,6 +14,7 @@ import org.jgap.RandomGenerator;
 import cc.c3q.algo.evolve.fms.genesvc.FixedShortGeneImpl;
 import cc.c3q.algo.evolve.fms.nsga.tool.Util;
 import cc.c3q.algo.evolve.fms.svc.FMSGeneTool;
+import cc.c3q.algo.evolve.fms.svc.FatigueFeasibility;
 
 public class MutationQuarterRange extends MutationConcurrentOperator
 {
@@ -82,8 +84,10 @@ public class MutationQuarterRange extends MutationConcurrentOperator
 			if(ismate[i].booleanValue())
 			{
 				g[ge.mG(i)] = (short) rg.nextInt(size);
-				FMSResource dev = geneTool.deviceManager.getDevice(geneTool.getPartInfo(part_id).processes.get(step).operations.get(g[ge.mG(i)]).i_device);
-				g[ge.wG(i)] = (short) rg.nextInt(dev.workers.size());
+				FMSOperation operation = geneTool.getPartInfo(part_id).processes.get(step)
+						.operations.get(g[ge.mG(i)]);
+				FMSResource dev = geneTool.deviceManager.getDevice(operation.i_device);
+				g[ge.wG(i)] = (short) FatigueFeasibility.pickAdmissibleWorkerIndex(rg, dev, operation);
 			}
 
 		}
