@@ -845,15 +845,6 @@ public void VNS(IChromosome chromosome, List<Integer> criticalPath, ThreadCache 
         }
     }
 
-    /**
-     * 能耗优化邻域：
-     * 1. 找到额定加工功率(workpower)最大的机器
-     * 2. 找到该机器上耗时最长的工序 (能耗贡献最大)
-     * 3. 将该工序替换为可选集合中加工功率最小的机器
-     * 4. 随机分配工人
-     */
-
-
     protected short[] getGene(IChromosome chromosome){
         FixedShortGeneImpl gene = (FixedShortGeneImpl) chromosome.getGene(geneOperateIndex);
         short[] g = gene.mappingAllele();
