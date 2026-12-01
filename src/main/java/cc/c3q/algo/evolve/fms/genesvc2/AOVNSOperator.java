@@ -778,8 +778,8 @@ public void VNS(IChromosome chromosome, List<Integer> criticalPath, ThreadCache 
 
 
     public void vns_Replace(IChromosome chromosome,  FMSGeneTool gt,ThreadCache cc){
-        // 能耗导向（论文 §4.2.5(3)）：随机选一道工序，在可行机器中选“加工功率 workpower 最小”的机器，
-        // 再在该机器的可用工人中随机选一名可行工人（WAV 基因取“可用工人列表下标”）。
+        // 能耗导向（备份版）：机器选择保持改动前的“最短基础工时”规则，
+        // 工人改为随机选一名“疲劳可行”的可用工人（与 main 分支一致）。
         short []g = getGene(chromosome);
         short [] gBefore = Arrays.copyOf(g,g.length);
         RandomGenerator rg = this.m_configuration.getRandomGenerator();
@@ -790,16 +790,14 @@ public void VNS(IChromosome chromosome, List<Integer> criticalPath, ThreadCache 
         step += gt.partManager.getPartStartProcess(part_id);
 
         List<FMSOperation> avaMachine = gt.getPartInfo(part_id).processes.get(step).operations;
-        int tag = 0;
-        double minPower = Double.MAX_VALUE;
-        for(int i=0; i<avaMachine.size(); i++){
-            double power = gt.deviceManager.getDevice(avaMachine.get(i).i_device).workpower;
-            if(power < minPower){
+        long minProcessT=10000; int tag=0;
+        for(int i=0;i<avaMachine.size();i++){
+            if(avaMachine.get(i).time < minProcessT){
                 tag = i;
-                minPower = power;
+                minProcessT = avaMachine.get(i).time;
             }
         }
-        g[gt.mG(p)] = (short) tag;
+        g[gt.mG(p)] = (short)tag;
 
         FMSOperation chosenOperation = avaMachine.get(tag);
         FMSResource dev = gt.deviceManager.getDevice(chosenOperation.i_device);
